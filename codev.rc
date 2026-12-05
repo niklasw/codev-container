@@ -1,0 +1,54 @@
+# Source from ~/.bashrc or ~/.zshrc:  source ~/src/codev-container/codev.rc
+#
+#   cd ~/src/myproj && codev          # nvim in the container for this folder
+#   codev bash                        # or any other command
+#   codev down                        # stop and remove this folder's container
+#
+# One container per project folder, named codev-<folder>. They share the
+# image and the codev-* volumes (plugins, caches).
+
+# Where this file is, so compose.yml is found from any directory.
+_codev_compose="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)/compose.yml"
+
+function codev()
+{
+    if [[ "$PWD" == "$HOME" ]]; then
+        echo -e "Do not run this in your home folder"
+        return 1
+    fi
+    local name
+    # Compose project names must be lowercase letters, digits, - and _.
+    name=codev-$(basename "$PWD" | tr 'A-Z' 'a-z' | tr -c 'a-z0-9_\n-' '-')
+
+    if [ "$1" = down ]; then
+        # compose down also removes the project's network. The ssh dir is
+        # required by compose.yml but not used here, so any value will do.
+        CODEV_NAME=$name PROJECT_DIR=$PWD \
+            CODEV_SSH_DIR=${CODEV_SSH_DIR:-/nonexistent} \
+            podman-compose -p "$name" -f "$_codev_compose" down
+        return
+    fi
+
+    if ! podman container exists "$name"; then
+        if [ -z "$CODEV_SSH_DIR" ]; then
+            # printf + read rather than read -p, which zsh doesn't have.
+            printf 'Folder with ssh keys for the container [~/.ssh-devcontainer]: '
+            read -r CODEV_SSH_DIR
+            CODEV_SSH_DIR=${CODEV_SSH_DIR:-~/.ssh-devcontainer}
+            CODEV_SSH_DIR=${CODEV_SSH_DIR/#\~/$HOME}
+            if [ ! -d "$CODEV_SSH_DIR" ]; then
+                echo "codev: $CODEV_SSH_DIR is not a folder" >&2
+                unset CODEV_SSH_DIR
+                return 1
+            fi
+            # Asked once per shell; put it in ~/.bashrc to not be asked at all.
+            export CODEV_SSH_DIR
+        fi
+        CODEV_NAME=$name PROJECT_DIR=$PWD \
+            podman-compose -p "$name" -f "$_codev_compose" up -d || return
+    fi
+    podman start "$name" >/dev/null || return
+
+    [ $# -eq 0 ] && set -- nvim .
+    podman exec -it "$name" "$@"
+}

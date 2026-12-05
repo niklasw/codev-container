@@ -1,13 +1,13 @@
 // Same container as compose.yml, in Dev Containers form.
 // Linux variant. Copy to <project>/.devcontainer/devcontainer.json. It uses a shared
-// image, so build that once first:  podman compose build  (or podman build -t codedev .)
+// image, so build that once first:  podman compose build  (or podman build -t codev .)
 //
 // VS Code:  settings "dev.containers.dockerPath": "podman", then "Reopen in Container"
 // nvim:     devcontainer up   --docker-path podman --workspace-folder .
 //           devcontainer exec --docker-path podman --workspace-folder . nvim .
 {
-  "name": "codedev",
-  "image": "localhost/codedev:latest",
+  "name": "codev",
+  "image": "localhost/codev:latest",
 
   "workspaceMount": "source=${localWorkspaceFolder},target=/work,type=bind",
   "workspaceFolder": "/work",
@@ -21,8 +21,13 @@
   "runArgs": [
     "--userns=keep-id:uid=1000,gid=1000",
     "--security-opt=label=disable",
+    // Writable /proc/sys, for the networks of podman inside (netavark)
+    "--security-opt=unmask=/proc/sys",
     "--cap-add=SYS_PTRACE",
     "--device=/dev/dri",
+    // podman inside: fuse-overlayfs storage and slirp4netns networking
+    "--device=/dev/fuse",
+    "--device=/dev/net/tun",
     "--init"
   ],
 
@@ -37,13 +42,15 @@
   // Volume names match compose.yml, so both ways share plugins and the VS Code server.
   "mounts": [
     "source=${localEnv:HOME}/.config/nvim-containers,target=/home/dev/.config/nvim,type=bind",
-    "source=codedev-nvim-data,target=/home/dev/.local/share/nvim,type=volume",
-    "source=codedev-nvim-state,target=/home/dev/.local/state/nvim,type=volume",
-    "source=codedev-vscode-server,target=/home/dev/.vscode-server,type=volume",
-    "source=codedev-cache,target=/home/dev/.cache,type=volume",
+    "source=codev-nvim-data,target=/home/dev/.local/share/nvim,type=volume",
+    "source=codev-nvim-state,target=/home/dev/.local/state/nvim,type=volume",
+    "source=codev-vscode-server,target=/home/dev/.vscode-server,type=volume",
+    "source=codev-cache,target=/home/dev/.cache,type=volume",
+    // Images and containers of the podman inside
+    "source=codev-containers,target=/home/dev/.local/share/containers,type=volume",
     // Host's ~/.claude, and only the ssh keys meant for the container
     "source=${localEnv:HOME}/.claude,target=/home/dev/.claude,type=bind",
-    "source=${localEnv:CODEDEV_SSH_DIR},target=/home/dev/.ssh,type=bind,readonly",
+    "source=${localEnv:CODEV_SSH_DIR},target=/home/dev/.ssh,type=bind,readonly",
     "source=${localEnv:XDG_RUNTIME_DIR}/${localEnv:WAYLAND_DISPLAY:wayland-0},target=/tmp/runtime/${localEnv:WAYLAND_DISPLAY:wayland-0},type=bind"
   ],
 

@@ -1,4 +1,4 @@
-# codedev: a dev container for VS Code (and nvim)
+# codev: a dev container for VS Code (and nvim)
 
 An example of developing inside a container: compiler, clangd, gdb and
 Claude Code live in the image, your source stays on the host and is mounted
@@ -17,11 +17,12 @@ Desktop apps work too, see [Alternatives](#alternatives-podman-desktop-docker).
 
 | File | Purpose |
 | --- | --- |
-| `Containerfile` | Example image: Ubuntu 24.04, GCC, CMake/Ninja, clangd, gdb, Python, nvim, Claude Code. |
+| `Containerfile` | Example image: Ubuntu 24.04, GCC, CMake/Ninja, clangd, gdb, Python, nvim, Claude Code, podman. |
+| `containers.conf` | Settings for podman *inside* the container, copied into the image. |
 | `.devcontainer/devcontainer.json` | VS Code config for **Linux** hosts. |
 | `.devcontainer/windows/devcontainer.json` | VS Code config for **Windows** hosts (Podman inside WSL2). |
 | `compose.yml` | Linux only, optional: a long-lived container without VS Code (used for nvim). |
-| `codedev.sh` | Linux only, optional: a `codedev` shell command that starts one compose container per project. |
+| `codev.rc` | Linux only, optional: a `codev` shell command that starts one compose container per project. |
 | `.gitattributes` | Forces LF line endings, also on Windows checkouts. |
 
 ## Using it in your project
@@ -39,7 +40,7 @@ in the same layout as here: VS Code then asks which one to use, and you pick
 the one for your OS.
 
 In the config, set `"image"` to the name you build your image under (here
-`localhost/codedev:latest`, which is what `podman build -t codedev` produces).
+`localhost/codev:latest`, which is what `podman build -t codev` produces).
 Copy `.gitattributes` too, at least if anyone works from Windows.
 
 ### ssh keys for git
@@ -49,15 +50,15 @@ with only the keys the container should have (for example a GitHub key just
 for this), plus a `config` and `known_hosts` if you use them:
 
 ```sh
-mkdir -m 700 ~/.ssh-codedev
-cp ~/.ssh/id_ed25519_github* ~/.ssh/known_hosts ~/.ssh-codedev/
+mkdir -m 700 ~/.ssh-codev
+cp ~/.ssh/id_ed25519_github* ~/.ssh/known_hosts ~/.ssh-codev/
 ```
 
-Then point `CODEDEV_SSH_DIR` at it, in `~/.bashrc` or similar, *before*
+Then point `CODEV_SSH_DIR` at it, in `~/.bashrc` or similar, *before*
 starting VS Code or compose (on Windows: in the Ubuntu shell's `~/.bashrc`):
 
 ```sh
-export CODEDEV_SSH_DIR=~/.ssh-codedev
+export CODEV_SSH_DIR=~/.ssh-codev
 ```
 
 The folder is mounted read-only at `/home/dev/.ssh`. Check from inside the
@@ -89,7 +90,7 @@ Steps:
 3. **Build your image** once, in the folder with your Containerfile:
 
    ```sh
-   podman build -t codedev -f Containerfile .
+   podman build -t codev -f Containerfile .
    ```
 
 4. **Open the project in VS Code** from the Ubuntu shell: `cd ~/src/myproj`,
@@ -103,7 +104,7 @@ Steps:
    not, press `Ctrl+Shift+P` and run **Dev Containers: Reopen in Container**.
 
 The first start takes a while (VS Code installs its server in the container).
-The status bar then shows `Dev Container: codedev (Windows)`, and the
+The status bar then shows `Dev Container: codev (Windows)`, and the
 terminal (`` Ctrl+` ``) is a shell inside the container.
 
 GUI apps (for example Qt) via WSLg are off by default and untested; the
@@ -120,7 +121,7 @@ Windows config has commented-out lines to try it.
    `~/.config/Code/User/settings.json`.)
 3. Set up [ssh keys for git](#ssh-keys-for-git), and create
    `~/.config/nvim-containers` (see [Without VS Code](#without-vs-code-nvim)).
-4. Build the image: `podman build -t codedev -f Containerfile .`
+4. Build the image: `podman build -t codev -f Containerfile .`
 5. Open the project (`code ~/src/myproj`) and run
    **Dev Containers: Reopen in Container**.
 
@@ -130,39 +131,39 @@ normal windows on your desktop.
 
 ### Without VS Code (nvim)
 
-Load the `codedev` command once, in `~/.bashrc` or `~/.zshrc` (use the path
+Load the `codev` command once, in `~/.bashrc` or `~/.zshrc` (use the path
 where you cloned this repo):
 
 ```sh
-source ~/src/codedev-container/codedev.sh
+source ~/src/codev-container/codev.rc
 ```
 
 Then, from any project folder:
 
 ```sh
 cd ~/src/myproj
-codedev            # nvim in the container
-codedev bash       # or any other command, in the same container
-codedev down       # stop and remove this folder's container
+codev            # nvim in the container
+codev bash       # or any other command, in the same container
+codev down       # stop and remove this folder's container
 ```
 
-Each project folder gets its own container, `codedev-myproj`, with that
-folder at `/work`. The first `codedev` creates it; later ones reuse it.
-If `CODEDEV_SSH_DIR` isn't set, it asks for the folder (default
-`~/.ssh-codedev`) once per shell.
-All of them share the image and the `codedev-*` volumes, so nvim plugins are
+Each project folder gets its own container, `codev-myproj`, with that
+folder at `/work`. The first `codev` creates it; later ones reuse it.
+If `CODEV_SSH_DIR` isn't set, it asks for the folder (default
+`~/.ssh-codev`) once per shell.
+All of them share the image and the `codev-*` volumes, so nvim plugins are
 installed only once. Two folders with the same name (for example two
 `~/a/app` and `~/b/app`) would share a container; rename one.
 
-After rebuilding the image, remove the old containers so the next `codedev`
-creates them from the new image: `codedev down` in each project folder, or
-`podman rm -f codedev-myproj` (`podman ps -a` lists them).
+After rebuilding the image, remove the old containers so the next `codev`
+creates them from the new image: `codev down` in each project folder, or
+`podman rm -f codev-myproj` (`podman ps -a` lists them).
 
 Without the script, by hand:
 
 ```sh
 PROJECT_DIR=~/src/myproj podman compose up -d --build
-podman exec -it codedev nvim .
+podman exec -it codev nvim .
 ```
 
 The container uses its own nvim config, `~/.config/nvim-containers` on the
@@ -186,9 +187,11 @@ These work with the same configs, with small changes:
   distro, so the "code inside WSL" advice above doesn't carry over directly.
   Keep **Docker Path** set to `podman`.
 - **Docker Desktop** / Docker Engine: leave **Docker Path** at its default
-  (`docker`) and **delete the `--userns=keep-id...` line** from `runArgs`;
-  it is a Podman-only option and Docker refuses to start the container with
-  it. Replace `podman` with `docker` in the commands in this README.
+  (`docker`) and **delete the `--userns=keep-id...` and `unmask=/proc/sys`
+  lines** from `runArgs`; they are Podman-only options and Docker refuses to
+  start the container with them. Replace `podman` with `docker` in the
+  commands in this README. Podman inside the container (see
+  [Day-to-day](#day-to-day)) is only tested with Podman outside.
 
 ## Day-to-day
 
@@ -208,9 +211,15 @@ These work with the same configs, with small changes:
   container automatically and runs there. `claude` also works in the
   terminal. On Linux the container uses your host's `~/.claude`, so you
   share login, settings and history with Claude Code on the host. On Windows
-  they are kept in the `codedev-claude` volume; log in once.
+  they are kept in the `codev-claude` volume; log in once.
+- **Containers inside the container**: `podman` and `podman compose` work
+  inside, rootless, as `dev`. Use them to build and try images without
+  leaving the container. Their images live in the `codev-containers` volume,
+  which all project containers share; run nested containers from one project
+  container at a time, or podman's bookkeeping of what is running gets
+  confused.
 - **Changed the Containerfile?** Rebuild the image first
-  (`podman build -t codedev -f Containerfile .`), *then* run
+  (`podman build -t codev -f Containerfile .`), *then* run
   **Dev Containers: Rebuild Container**. VS Code's rebuild only recreates the
   container from the existing image; it does not rebuild the image.
 
@@ -222,16 +231,17 @@ rebuilds and shared between projects:
 
 | Volume | Holds |
 | --- | --- |
-| `codedev-vscode-server` | VS Code's server and extensions in the container |
-| `codedev-claude` | Claude Code login, settings and history (Windows only; Linux uses the host's `~/.claude`) |
-| `codedev-cache` | `~/.cache` (tool caches) |
-| `codedev-nvim-data`, `codedev-nvim-state` | nvim plugins and state (Linux only) |
+| `codev-vscode-server` | VS Code's server and extensions in the container |
+| `codev-claude` | Claude Code login, settings and history (Windows only; Linux uses the host's `~/.claude`) |
+| `codev-cache` | `~/.cache` (tool caches) |
+| `codev-containers` | Images and containers of the podman inside the container |
+| `codev-nvim-data`, `codev-nvim-state` | nvim plugins and state (Linux only) |
 
 Your source in `/work` is the host folder itself, so it is never lost. The
 same goes for the other host folders that are mounted: `~/.claude` (Linux),
-`~/.config/nvim-containers` and `$CODEDEV_SSH_DIR`.
+`~/.config/nvim-containers` and `$CODEV_SSH_DIR`.
 
-To start from scratch: `podman volume rm codedev-claude` (and so on).
+To start from scratch: `podman volume rm codev-claude` (and so on).
 
 ## Writing your own Containerfile
 
@@ -248,7 +258,7 @@ Install whatever your project needs, but keep these parts, which the
    USER dev
    RUN mkdir -p /home/dev/.vscode-server /home/dev/.cache /home/dev/.claude \
                 /home/dev/.config/nvim /home/dev/.local/share/nvim \
-                /home/dev/.local/state/nvim \
+                /home/dev/.local/state/nvim /home/dev/.local/share/containers \
        && mkdir -m 700 /home/dev/.ssh /tmp/runtime
    ```
 
@@ -267,7 +277,27 @@ Install whatever your project needs, but keep these parts, which the
    ```
 
    Installed as root, so it can't update itself; rebuild the image to update.
-5. For GUI apps on Linux (for example Qt): `qt6-wayland` and the Mesa
+5. **Podman inside**, if you want it: the `podman` and `podman-compose`
+   packages, `containers.conf`, and subordinate ids for `dev` that fit inside
+   the container (the usual `100000:65536` doesn't):
+
+   ```dockerfile
+   RUN apt-get update && apt-get install -y podman podman-compose libcap2-bin \
+       && rm -rf /var/lib/apt/lists/* \
+       && printf 'dev:1:999\ndev:1001:64535\n' | tee /etc/subuid > /etc/subgid \
+       && chmod u-s /usr/bin/newuidmap /usr/bin/newgidmap \
+       && setcap cap_setuid,cap_setfcap=ep /usr/bin/newuidmap \
+       && setcap cap_setgid,cap_setfcap=ep /usr/bin/newgidmap
+   COPY containers.conf /etc/containers/containers.conf
+   ```
+
+   The `setcap` lines matter: Ubuntu installs `newuidmap`/`newgidmap` setuid
+   root, and that doesn't work inside a rootless container.
+
+   Without it, remove the `/dev/fuse` and `/dev/net/tun` devices, the
+   `unmask=/proc/sys` option and the `codev-containers` volume from the
+   configs.
+6. For GUI apps on Linux (for example Qt): `qt6-wayland` and the Mesa
    packages (`libgl1-mesa-dri`); the Linux config already passes the Wayland
    socket and GPU.
 
@@ -285,9 +315,13 @@ especially when letting Claude Code work on its own:
   the package to the Containerfile.
 - **What `dev` can reach**: everything in `/work` (including `.git`), the
   Claude login (on Linux: your host's whole `~/.claude`), the ssh keys in
-  `$CODEDEV_SSH_DIR`, and the network. Claude can push with those keys, which
+  `$CODEV_SSH_DIR`, and the network. Claude can push with those keys, which
   is why the folder should hold only keys meant for the container.
-- Read-only mounts (`$CODEDEV_SSH_DIR`, `~/.gitconfig` in compose) can't be
+- **Podman inside** runs as `dev`, with no more rights than `dev` already
+  has. For it, the configs pass in `/dev/fuse` and `/dev/net/tun` and make
+  `/proc/sys` writable (only the container's own network settings can
+  actually be changed there; the kernel refuses the rest).
+- Read-only mounts (`$CODEV_SSH_DIR`, `~/.gitconfig` in compose) can't be
   changed from inside. `~/.config/nvim-containers` and `~/.claude` can.
 
 ## Troubleshooting
@@ -306,7 +340,7 @@ especially when letting Claude Code work on its own:
   rebuild.
 - **`~/.gitconfig` mount fails (Linux compose)**: the file must exist on the
   host. Create it or remove that line from `compose.yml`.
-- **A mount fails with an empty or missing source**: `CODEDEV_SSH_DIR` isn't
+- **A mount fails with an empty or missing source**: `CODEV_SSH_DIR` isn't
   set where VS Code or compose was started, or `~/.claude` /
   `~/.config/nvim-containers` doesn't exist on the host. VS Code only sees
   variables that were set when it started; restart it after changing them.

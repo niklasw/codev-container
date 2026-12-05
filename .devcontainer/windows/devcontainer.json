@@ -1,12 +1,12 @@
 // Windows variant: Podman CLI inside a WSL2 distro (e.g. Ubuntu), VS Code
 // connected to WSL. Differs from ../devcontainer.json only in host-specific bits:
 // no SELinux opt-out, no /dev/dri, no nvim config, no host Wayland socket.
-// Docker Desktop instead of Podman: delete the --userns line.
+// Docker Desktop instead of Podman: delete the --userns and unmask lines.
 //
-// Build the image once, in WSL:  podman build -t codedev -f Containerfile .
+// Build the image once, in WSL:  podman build -t codev -f Containerfile .
 {
-  "name": "codedev (Windows)",
-  "image": "localhost/codedev:latest",
+  "name": "codev (Windows)",
+  "image": "localhost/codev:latest",
 
   "workspaceMount": "source=${localWorkspaceFolder},target=/work,type=bind",
   "workspaceFolder": "/work",
@@ -19,6 +19,11 @@
   "runArgs": [
     "--userns=keep-id:uid=1000,gid=1000",
     "--cap-add=SYS_PTRACE",
+    // Writable /proc/sys, for the networks of podman inside (netavark)
+    "--security-opt=unmask=/proc/sys",
+    // podman inside: fuse-overlayfs storage and slirp4netns networking
+    "--device=/dev/fuse",
+    "--device=/dev/net/tun",
     "--init"
   ],
 
@@ -31,12 +36,14 @@
   },
 
   "mounts": [
-    "source=codedev-vscode-server,target=/home/dev/.vscode-server,type=volume",
-    "source=codedev-cache,target=/home/dev/.cache,type=volume",
+    "source=codev-vscode-server,target=/home/dev/.vscode-server,type=volume",
+    "source=codev-cache,target=/home/dev/.cache,type=volume",
+    // Images and containers of the podman inside
+    "source=codev-containers,target=/home/dev/.local/share/containers,type=volume",
     // A volume: a Windows-side Claude login isn't in WSL's home to share
-    "source=codedev-claude,target=/home/dev/.claude,type=volume",
+    "source=codev-claude,target=/home/dev/.claude,type=volume",
     // ssh keys for git, a folder inside WSL (see README)
-    "source=${localEnv:CODEDEV_SSH_DIR},target=/home/dev/.ssh,type=bind,readonly"
+    "source=${localEnv:CODEV_SSH_DIR},target=/home/dev/.ssh,type=bind,readonly"
     // , "source=/mnt/wslg/runtime-dir/wayland-0,target=/tmp/runtime/wayland-0,type=bind"
   ],
 

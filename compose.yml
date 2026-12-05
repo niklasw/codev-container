@@ -1,25 +1,25 @@
 # Long-lived C++/Qt dev container.
 #
-#   export CODEDEV_SSH_DIR=~/.ssh-codedev   # ssh keys/config for git, see README
-#   source codedev.sh; cd ~/src/myproj; codedev   # one container per project
+#   export CODEV_SSH_DIR=~/.ssh-codev   # ssh keys/config for git, see README
+#   source codev.rc; cd ~/src/myproj; codev   # one container per project
 #
 # or by hand:
 #   PROJECT_DIR=~/src/myproj podman compose up -d --build
-#   podman exec -it codedev nvim .
-#   VS Code: "Dev Containers: Attach to Running Container..." -> codedev
+#   podman exec -it codev nvim .
+#   VS Code: "Dev Containers: Attach to Running Container..." -> codev
 #
 # Needs a Wayland session (XDG_RUNTIME_DIR and WAYLAND_DISPLAY set).
 
-name: codedev
+name: codev
 
 services:
   dev:
     build:
       context: .
       dockerfile: Containerfile
-    image: localhost/codedev:latest
-    # codedev.sh sets this per project folder.
-    container_name: ${CODEDEV_NAME:-codedev}
+    image: localhost/codev:latest
+    # codev.rc sets this per project folder.
+    container_name: ${CODEV_NAME:-codev}
     init: true
 
     # Map the host user onto the image's uid 1000 ("dev"), whatever the host uid is.
@@ -29,12 +29,17 @@ services:
     # SELinux would block the bind mounts; don't use :Z on home directories.
     security_opt:
       - label=disable
+      # Writable /proc/sys, for the networks of podman inside (netavark).
+      - unmask=/proc/sys
     # gdb attach
     cap_add:
       - SYS_PTRACE
-    # GPU for Qt/OpenGL
     devices:
+      # GPU for Qt/OpenGL
       - /dev/dri
+      # podman inside: fuse-overlayfs storage and slirp4netns networking
+      - /dev/fuse
+      - /dev/net/tun
 
     environment:
       XDG_RUNTIME_DIR: /tmp/runtime
@@ -52,22 +57,27 @@ services:
       - nvim-state:/home/dev/.local/state/nvim
       - vscode-server:/home/dev/.vscode-server
       - cache:/home/dev/.cache
+      # Images and containers of the podman inside.
+      - containers:/home/dev/.local/share/containers
       # Same Claude Code login and settings as on the host.
       - ${HOME}/.claude:/home/dev/.claude
       # Only the keys meant for the container, not the whole ~/.ssh.
-      - ${CODEDEV_SSH_DIR:?set CODEDEV_SSH_DIR to a folder with ssh keys for the container}:/home/dev/.ssh:ro
+      - ${CODEV_SSH_DIR:?set CODEV_SSH_DIR to a folder with ssh keys for the container}:/home/dev/.ssh:ro
       # Wayland socket, so Qt apps show up on the host desktop.
       - ${XDG_RUNTIME_DIR}/${WAYLAND_DISPLAY:-wayland-0}:/tmp/runtime/${WAYLAND_DISPLAY:-wayland-0}
       # Optional: git identity
       - ${HOME}/.gitconfig:/home/dev/.gitconfig:ro
+      - /equa/q/Utveckling/latestBuild:/home/dev/latestBuild:ro
 
 # Fixed names (no project prefix), shared with .devcontainer/devcontainer.json.
 volumes:
   nvim-data:
-    name: codedev-nvim-data
+    name: codev-nvim-data
   nvim-state:
-    name: codedev-nvim-state
+    name: codev-nvim-state
   vscode-server:
-    name: codedev-vscode-server
+    name: codev-vscode-server
   cache:
-    name: codedev-cache
+    name: codev-cache
+  containers:
+    name: codev-containers
