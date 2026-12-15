@@ -25,6 +25,10 @@ services:
     # Map the host user onto the image's uid 1000 ("dev"), whatever the host uid is.
     userns_mode: "keep-id:uid=1000,gid=1000"
     user: dev
+    # Ports 5000-5003 for web servers, on random host ports so project
+    # containers don't clash; loopback only. `podman port <container>` lists them.
+    ports:
+      - "127.0.0.1::5000-5003"
 
     # SELinux would block the bind mounts; don't use :Z on home directories.
     security_opt:

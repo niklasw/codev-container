@@ -28,6 +28,8 @@
     // podman inside: fuse-overlayfs storage and slirp4netns networking
     "--device=/dev/fuse",
     "--device=/dev/net/tun",
+    // Ports 5000-5003 on random loopback host ports, as in compose.yml
+    "--publish=127.0.0.1::5000-5003",
     "--init"
   ],
 

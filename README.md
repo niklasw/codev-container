@@ -241,6 +241,15 @@ These work with the same configs, with small changes:
   which all project containers share; run nested containers from one project
   container at a time, or podman's bookkeeping of what is running gets
   confused.
+- **Web servers and other ports**: ports 5000-5003 in the container are
+  published on random ports on the host, so several project containers
+  don't clash. `podman port codev-myproj` shows which host port belongs to
+  which (`podman ps` shows the container names). Only the host itself can
+  connect (`127.0.0.1`), not the rest of the network. Your server must
+  listen on `0.0.0.0` inside the container, not `127.0.0.1`. In VS Code you
+  can also skip this: it forwards ports itself and shows them in the
+  **Ports** panel. A changed port list takes effect only for a new
+  container (`codev down`, or **Rebuild Container**).
 - **Changed the Containerfile?** Rebuild the image first
   (`podman build -t codev -f Containerfile .`), *then* run
   **Dev Containers: Rebuild Container**. VS Code's rebuild only recreates the
@@ -345,6 +354,8 @@ especially when letting Claude Code work on its own:
   has. For it, the configs pass in `/dev/fuse` and `/dev/net/tun` and make
   `/proc/sys` writable (only the container's own network settings can
   actually be changed there; the kernel refuses the rest).
+- **Published ports** (5000-5003) listen on the host's `127.0.0.1` only,
+  so other machines on your network can't reach servers in the container.
 - Read-only mounts (`$CODEV_SSH_DIR`, `~/.gitconfig` in compose) can't be
   changed from inside. `~/.config/nvim-containers` and `~/.claude` can.
 
