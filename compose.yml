@@ -61,6 +61,8 @@ services:
       - containers:/home/dev/.local/share/containers
       # Same Claude Code login and settings as on the host.
       - ${HOME}/.claude:/home/dev/.claude
+      # A second Claude account; `codev --private` points CLAUDE_CONFIG_DIR here.
+      - ${HOME}/.claude-private:/home/dev/.claude-private
       # Only the keys meant for the container, not the whole ~/.ssh.
       - ${CODEV_SSH_DIR:?set CODEV_SSH_DIR to a folder with ssh keys for the container}:/home/dev/.ssh:ro
       # Wayland socket, so Qt apps show up on the host desktop.

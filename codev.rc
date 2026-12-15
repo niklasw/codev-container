@@ -2,7 +2,13 @@
 #
 #   cd ~/src/myproj && codev          # nvim in the container for this folder
 #   codev bash                        # or any other command
+#   codev --private claude            # with the second Claude account
+#   codev --env HA_TOKEN claude       # pass a variable from this shell
 #   codev down                        # stop and remove this folder's container
+#
+# Variables for one project only: ~/.config/codev/codev-<folder>.env
+# (NAME=value lines), read on every codev in that folder. It lives outside
+# the project, so it can't be committed by mistake.
 #
 # One container per project folder, named codev-<folder>. They share the
 # image and the codev-* volumes (plugins, caches).
@@ -20,6 +26,29 @@ function codev()
     # Compose project names must be lowercase letters, digits, - and _.
     name=codev-$(basename "$PWD" | tr 'A-Z' 'a-z' | tr -c 'a-z0-9_\n-' '-')
 
+    # Options go to `podman exec`, so only the exec'd command sees them and
+    # changing them needs no new container.
+    local claude_dir=/home/dev/.claude
+    local -a exec_opts=()
+    local env_file=${XDG_CONFIG_HOME:-$HOME/.config}/codev/$name.env
+    [ -f "$env_file" ] && exec_opts+=(--env-file "$env_file")
+    while [ $# -gt 0 ]; do
+        case $1 in
+            # Same container, other Claude login.
+            --private) claude_dir=/home/dev/.claude-private; shift ;;
+            # A bare NAME copies the value from this shell, so secrets stay
+            # out of the shell history.
+            -e|--env)
+                if [ $# -lt 2 ]; then
+                    echo "codev: $1 needs NAME or NAME=value" >&2
+                    return 1
+                fi
+                exec_opts+=(--env "$2"); shift 2 ;;
+            --env=*) exec_opts+=("$1"); shift ;;
+            *) break ;;
+        esac
+    done
+
     if [ "$1" = down ]; then
         # compose down also removes the project's network. The ssh dir is
         # required by compose.yml but not used here, so any value will do.
@@ -30,6 +59,8 @@ function codev()
     fi
 
     if ! podman container exists "$name"; then
+        # podman refuses to bind-mount a missing folder.
+        mkdir -p "$HOME/.claude-private" || return
         if [ -z "$CODEV_SSH_DIR" ]; then
             # printf + read rather than read -p, which zsh doesn't have.
             printf 'Folder with ssh keys for the container [~/.ssh-devcontainer]: '
@@ -50,5 +81,6 @@ function codev()
     podman start "$name" >/dev/null || return
 
     [ $# -eq 0 ] && set -- nvim .
-    podman exec -it "$name" "$@"
+    podman exec -it -e CLAUDE_CONFIG_DIR="$claude_dir" "${exec_opts[@]}" \
+        "$name" "$@"
 }

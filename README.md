@@ -144,6 +144,8 @@ Then, from any project folder:
 cd ~/src/myproj
 codev            # nvim in the container
 codev bash       # or any other command, in the same container
+codev --private claude   # same container, second Claude account
+codev --env API_TOKEN claude   # pass a variable from this shell
 codev down       # stop and remove this folder's container
 ```
 
@@ -154,6 +156,27 @@ If `CODEV_SSH_DIR` isn't set, it asks for the folder (default
 All of them share the image and the `codev-*` volumes, so nvim plugins are
 installed only once. Two folders with the same name (for example two
 `~/a/app` and `~/b/app`) would share a container; rename one.
+
+Two Claude accounts (say work and private): the container mounts both your
+`~/.claude` and `~/.claude-private` (created if missing). `codev --private`
+runs the command with `CLAUDE_CONFIG_DIR` pointing at the second, so
+`codev --private claude` logs in and keeps its settings and history there.
+Everything else, without `--private`, uses `~/.claude`.
+
+Environment variables, for example an API token for one project:
+
+- `codev --env NAME` (or `-e NAME`) copies `NAME` from your shell into the
+  command; `--env NAME=value` sets it directly. Prefer the first for
+  secrets, so the value doesn't end up in your shell history.
+- Or put `NAME=value` lines in `~/.config/codev/codev-myproj.env` (the
+  container name, plus `.env`). Every `codev` in that folder then sets
+  them. The file is outside the project, so it can't be committed by
+  mistake; `chmod 600` it.
+
+Like `--private`, these apply to the command `codev` starts, not to the
+container, so changing them takes effect on the next `codev` without
+recreating anything. A shell opened in the container some other way (VS
+Code, `podman exec` by hand) doesn't have them.
 
 After rebuilding the image, remove the old containers so the next `codev`
 creates them from the new image: `codev down` in each project folder, or
@@ -238,7 +261,8 @@ rebuilds and shared between projects:
 | `codev-nvim-data`, `codev-nvim-state` | nvim plugins and state (Linux only) |
 
 Your source in `/work` is the host folder itself, so it is never lost. The
-same goes for the other host folders that are mounted: `~/.claude` (Linux),
+same goes for the other host folders that are mounted: `~/.claude` and
+`~/.claude-private` (Linux),
 `~/.config/nvim-containers` and `$CODEV_SSH_DIR`.
 
 To start from scratch: `podman volume rm codev-claude` (and so on).

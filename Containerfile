@@ -56,6 +56,7 @@ RUN mkdir -p /home/dev/.config/nvim \
              /home/dev/.vscode-server \
              /home/dev/.cache \
              /home/dev/.claude \
+             /home/dev/.claude-private \
              /home/dev/.local/share/containers \
     && mkdir -m 700 /home/dev/.ssh /tmp/runtime
 
